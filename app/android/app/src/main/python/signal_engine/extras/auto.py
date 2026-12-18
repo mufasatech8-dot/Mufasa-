@@ -773,6 +773,7 @@ def _loop(cfg: dict) -> None:
                 "%d open position(s) restart ke baad resume" % len(resumed))
     except Exception:
         pass
+
     while not _stop_event.is_set():
         try:
             result = poll_once(cfg)
@@ -789,6 +790,7 @@ def _loop(cfg: dict) -> None:
             except Exception:
                 pass
             print("auto error: %s" % exc, flush=True)
+
         _stop_event.wait(interval)
 
 
@@ -805,15 +807,16 @@ def start(cfg: dict) -> bool:
 
 
 def stop(timeout: float = 5.0) -> bool:
-    """Request a clean executor shutdown; safe to call more than once."""
     global _thread
-    _stop_event.set()
-    thread = _thread
-    if thread and thread.is_alive() and thread is not threading.current_thread():
-        thread.join(max(0.1, float(timeout)))
-    stopped = not (thread and thread.is_alive())
-    if stopped:
-        with _thread_lock:
-            if _thread is thread:
-                _thread = None
-    return stopped
+    with _thread_lock:
+        thread = _thread
+        _stop_event.set()
+
+    if thread and thread is not threading.current_thread():
+        thread.join(timeout=max(0.0, float(timeout)))
+
+    with _thread_lock:
+        if thread is _thread and (thread is None or not thread.is_alive()):
+            _thread = None
+
+    return thread is None or not thread.is_alive()

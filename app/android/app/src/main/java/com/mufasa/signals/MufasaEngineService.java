@@ -29,13 +29,19 @@ public class MufasaEngineService extends Service {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
         startForeground(NOTIFICATION_ID, notification);
+        android.util.Log.i("MUFASA", "Foreground service created; starting embedded Python engine");
         new Thread(() -> {
             try {
-                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                if (!Python.isStarted()) {
+                    android.util.Log.i("MUFASA", "Starting Chaquopy runtime");
+                    Python.start(new AndroidPlatform(getApplicationContext()));
+                }
+                android.util.Log.i("MUFASA", "Chaquopy runtime ready; loading mufasa_android");
                 PyObject module = Python.getInstance().getModule("mufasa_android");
-                module.callAttr("start", getFilesDir().getAbsolutePath());
-            } catch (Exception e) {
-                android.util.Log.e("MUFASA", "Embedded engine failed to start", e);
+                PyObject result = module.callAttr("start", getFilesDir().getAbsolutePath());
+                android.util.Log.i("MUFASA", "Embedded engine start result: " + result);
+            } catch (Throwable e) {
+                android.util.Log.e("MUFASA", "Embedded engine bootstrap FAILED", e);
                 stopSelf();
             }
         }, "mufasa-python-bootstrap").start();

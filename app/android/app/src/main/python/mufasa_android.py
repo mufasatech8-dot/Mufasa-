@@ -49,14 +49,19 @@ def stop() -> None:
     with _lock:
         try:
             from signal_engine.extras import auto
-            auto.stop(timeout=5.0)
-        except Exception:
-            pass
+            stopped = auto.stop(timeout=5.0)
+            if not stopped:
+                print("MUFASA: auto worker did not stop within timeout", flush=True)
+        except Exception as exc:
+            print("MUFASA: auto worker shutdown error: %s" % exc, flush=True)
+
         if _server is not None:
             _server.shutdown()
             _server.server_close()
             _server = None
+
         if _server_thread and _server_thread.is_alive():
             _server_thread.join(timeout=5.0)
+
         _server_thread = None
         _started = False

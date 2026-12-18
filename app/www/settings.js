@@ -19,11 +19,13 @@ function defaultBaseUrl() {
 }
 
 export function defaultSettings() {
+  const native = isNative();
   return {
-    baseUrl: defaultBaseUrl(),
+    baseUrl: native ? "http://127.0.0.1:8765" : defaultBaseUrl(),
     apiKey: "",
     refreshSeconds: 60,
-    configured: false,
+    // Standalone Android uses its embedded engine; no laptop/LAN setup needed.
+    configured: native,
   };
 }
 
@@ -33,6 +35,17 @@ export function loadSettings() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
     const saved = JSON.parse(raw);
+    // Migrate older Android installs which stored laptop/LAN URLs or an
+    // incomplete setup flag. Native standalone builds always use loopback.
+    if (isNative()) {
+      return {
+        ...defaults,
+        ...saved,
+        baseUrl: "http://127.0.0.1:8765",
+        configured: true,
+        refreshSeconds: Number(saved.refreshSeconds) || defaults.refreshSeconds,
+      };
+    }
     return {
       ...defaults,
       ...saved,
