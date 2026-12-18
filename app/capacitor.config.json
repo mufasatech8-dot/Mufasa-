@@ -1,0 +1,13 @@
+{
+  "appId": "com.mufasa.signals",
+  "appName": "Mufasa Signals",
+  "webDir": "www",
+  "backgroundColor": "#0a0e13",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}

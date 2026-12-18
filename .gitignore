@@ -1,0 +1,66 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# local state and secrets
+.env
+*.env
+data/cache/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+signals.db
+*.db-shm
+*.db-wal
+*.log
+keystore.properties
+*.keystore
+*.jks
+
+# app dependencies and build output
+app/node_modules/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/.idea/
+dist/
+
+# Sensitive credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+credentials.json
+secrets.json
+service-account*.json
+
+# Backups and archives
+MUFASA_BACKUPS/
+MASTER_BACKUP_*/
+*.bak
+*.old
+*.zip
+
+# Generated files
+node_modules/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.gradle/
+build/
+dist/
+*.apk
+*.aab
+local.properties
+*.log

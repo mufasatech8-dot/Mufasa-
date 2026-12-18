@@ -1,0 +1,502 @@
+
+================== PYTHON SYNTAX ==================
+Files checked: 39
+ALL SYNTAX OK
+
+
+================== AUTO ENGINE LIFECYCLE ==================
+69: def _cfg(cfg: dict) -> dict:
+73: def _now() -> str:
+77: def _today() -> str:
+81: def _epoch(iso: str) -> int:
+88: def _db_path(cfg: dict) -> str:
+101: def connect(cfg: dict) -> sqlite3.Connection:
+125: def init(cfg: dict) -> None:
+133: def log(cfg: dict, stage: str, action: str, reason: str = "",
+145: def _log_skip_once(cfg: dict, signal_id: str, reason: str,
+159: def _get_state(cfg: dict) -> dict:
+166: def _set_state(cfg: dict, **fields) -> None:
+173: columns = ", ".join("%s = ?" % key for key in fields)
+181: def _open_orders(cfg: dict) -> list:
+189: def _drop_stale_pending(cfg: dict) -> None:
+226: def _has_order(cfg: dict, signal_id: str) -> bool:
+233: def _events(cfg: dict, limit: int = 50) -> list:
+241: def events(cfg: dict, limit: int = 50) -> dict:
+245: def status(cfg: dict) -> dict:
+292: def arm(cfg: dict, minutes: int = None, confirm: str = "",
+316: def disarm(cfg: dict, reason: str = "manual") -> dict:
+322: def _close(cfg: dict, row: dict, fill: float, reason: str) -> dict:
+402: def _enter(cfg: dict, signal: dict, price: float) -> dict:
+512: def abandon(cfg: dict, reason: str = "paper account reset") -> int:
+528: def flatten(cfg: dict, reason: str = "flatten") -> dict:
+549: def _roll_day(cfg: dict) -> None:
+556: def _expire_arm(cfg: dict) -> None:
+564: def _monitor(cfg: dict) -> list:
+586: else "trail stop"
+588: reason = "stop loss"
+596: reason = "time stop"
+630: "%.0f%% %.1fR par book, stop breakeven"
+646: def _risk_check(cfg: dict) -> bool:
+661: def _candidates(cfg: dict, now: float) -> list:
+715: def poll_once(cfg: dict) -> dict:
+764: def _loop(cfg: dict) -> None:
+775: while True:
+794: def start(cfg: dict) -> bool:
+799: _thread = threading.Thread(target=_loop, args=(cfg,), daemon=True,
+801: _thread.start()
+
+
+================== PYTHON IMPORTS ==================
+__future__
+argparse
+calendar
+concurrent
+contextlib
+copy
+dataclasses
+datetime
+decimal
+glob
+hashlib
+hmac
+http
+json
+math
+os
+re
+shutil
+signal_engine
+sqlite3
+subprocess
+sys
+tempfile
+the
+threading
+time
+traceback
+typing
+urllib
+uuid
+zoneinfo
+
+
+================== app/android/app/build.gradle ==================
+apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    sourceSets {
+        main {
+            python.srcDir "src/main/python"
+        }
+    }
+    namespace = "com.mufasa.signals"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.mufasa.signals"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 12
+        versionName "1.7.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version "3.11"
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+
+
+================== app/android/build.gradle ==================
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+    
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+        classpath 'com.chaquo.python:gradle:17.0.0'
+        classpath 'com.google.gms:google-services:4.4.4'
+
+        // NOTE: Do not place your application dependencies here; they belong
+        // in the individual module build.gradle files
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}
+
+
+
+================== app/android/gradle/wrapper/gradle-wrapper.properties ==================
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-all.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+
+
+================== app/package.json ==================
+{
+  "name": "mufasa-signals",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Signal dashboard PWA wrapped with Capacitor for Android",
+  "scripts": {
+    "env": "node scripts/write-env.mjs",
+    "sync": "npm run env && cap sync android",
+    "apk": "cd android && ./gradlew assembleDebug",
+    "aab": "cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0"
+  }
+}
+
+
+
+================== app/capacitor.config.json ==================
+{
+  "appId": "com.mufasa.signals",
+  "appName": "Mufasa Signals",
+  "webDir": "www",
+  "backgroundColor": "#0a0e13",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
+
+
+
+================== app/android/app/src/main/AndroidManifest.xml ==================
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:usesCleartextTraffic="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <service
+            android:name=".MufasaEngineService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>
+
+
+
+================== app/android/app/src/main/java/com/mufasa/signals/MufasaEngineService.java ==================
+package com.mufasa.signals;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.os.Build;
+import android.os.IBinder;
+
+import androidx.core.app.NotificationCompat;
+
+import com.chaquo.python.PyObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+
+public class MufasaEngineService extends Service {
+    private static final String CHANNEL_ID = "mufasa_engine";
+    private static final int NOTIFICATION_ID = 7311;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        createChannel();
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("MUFASA Signal Engine")
+            .setContentText("Market scanner is running on this phone")
+            .setSmallIcon(com.mufasa.signals.R.mipmap.ic_launcher)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build();
+        startForeground(NOTIFICATION_ID, notification);
+        new Thread(() -> {
+            try {
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                PyObject module = Python.getInstance().getModule("mufasa_android");
+                module.callAttr("start", getFilesDir().getAbsolutePath());
+            } catch (Exception e) {
+                android.util.Log.e("MUFASA", "Embedded engine failed to start", e);
+                stopSelf();
+            }
+        }, "mufasa-python-bootstrap").start();
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, "MUFASA background scanner", NotificationManager.IMPORTANCE_LOW);
+            getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        try {
+            if (Python.isStarted()) Python.getInstance().getModule("mufasa_android").callAttr("stop");
+        } catch (Exception e) {
+            android.util.Log.w("MUFASA", "Engine shutdown warning", e);
+        }
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}
+
+
+
+================== app/android/app/src/main/java/com/mufasa/signals/MainActivity.java ==================
+package com.mufasa.signals;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+
+import com.getcapacitor.BridgeActivity;
+import androidx.core.app.ActivityCompat;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                   != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7312);
+        }
+        Intent intent = new Intent(this, MufasaEngineService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
+    }
+}
+
+
+
+================== app/android/app/src/main/python/mufasa_android.py ==================
+"""Embedded MUFASA signal API for the Android application."""
+from __future__ import annotations
+
+import os
+import threading
+
+_server = None
+_server_thread = None
+_started = False
+_lock = threading.Lock()
+
+
+def start(files_dir: str) -> str:
+    """Start the existing Python API bound to Android loopback only."""
+    global _server, _server_thread, _started
+    with _lock:
+        if _started:
+            return "already-running"
+        os.makedirs(files_dir, exist_ok=True)
+        os.chdir(files_dir)
+        from signal_engine.config import load_config
+        from signal_engine.api import make_server
+        from signal_engine.extras import auto
+
+        cfg = load_config()
+        cfg["db_path"] = os.path.join(files_dir, "signals.db")
+        cfg["cache_dir"] = os.path.join(files_dir, "cache")
+        cfg.setdefault("trading", {})["db_path"] = os.path.join(files_dir, "paper.db")
+        auto_cfg = cfg.get("trading", {}).get("auto") or {}
+        if auto_cfg.get("db_path"):
+            auto_cfg["db_path"] = os.path.join(files_dir, "auto.db")
+        cfg.setdefault("api", {})["host"] = "127.0.0.1"
+        cfg["api"]["port"] = 8765
+        os.makedirs(cfg["cache_dir"], exist_ok=True)
+
+        _server = make_server(cfg, host="127.0.0.1", port=8765)
+        _server_thread = threading.Thread(
+            target=_server.serve_forever, daemon=True, name="mufasa-local-api"
+        )
+        _server_thread.start()
+        if auto_cfg.get("enabled"):
+            auto.start(cfg)
+        _started = True
+        return "started"
+
+
+def stop() -> None:
+    global _server, _started
+    with _lock:
+        if _server is not None:
+            _server.shutdown()
+            _server.server_close()
+            _server = None
+        _started = False
+
+
+
+================== WEB API REFERENCES ==================
+app/www/env.js:3: export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
+app/www/settings.js:11: if (isNative()) return DEFAULT_SERVER_URL || "http://127.0.0.1:8765";
+app/www/settings.js:13: if (!/^https?:$/.test(protocol)) return "http://127.0.0.1:8765";
+app/www/settings.js:15: return "http://127.0.0.1:8765";
+app/www/settings.js:17: const apiPort = port && port !== "8765" ? "8765" : (port || "8765");
+
+
+================== ENVIRONMENT AND GIT ==================
+$ python --version
+Python 3.14.10
+
+$ java -version
+[Errno 2] No such file or directory: 'java'
+
+$ node --version
+[Errno 2] No such file or directory: 'node'
+
+$ npm --version
+[Errno 2] No such file or directory: 'npm'
+
+$ git status --short
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+
+$ git remote -v
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).

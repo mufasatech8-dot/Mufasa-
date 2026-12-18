@@ -1,0 +1,851 @@
+
+==========  ==========
+
+========== 2. ANDROID SDK CONFIG ==========
+ext {
+    minSdkVersion = 24
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+    androidxActivityVersion = '1.11.0'
+    androidxAppCompatVersion = '1.7.1'
+    androidxCoordinatorLayoutVersion = '1.3.0'
+    androidxCoreVersion = '1.17.0'
+    androidxFragmentVersion = '1.8.9'
+    coreSplashScreenVersion = '1.2.0'
+    androidxWebkitVersion = '1.14.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.3.0'
+    androidxEspressoCoreVersion = '3.7.0'
+    cordovaAndroidVersion = '14.0.1'
+}
+
+========== 3. GRADLE CONFIG ==========
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+    
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+        classpath 'com.chaquo.python:gradle:17.0.0'
+        classpath 'com.google.gms:google-services:4.4.4'
+
+        // NOTE: Do not place your application dependencies here; they belong
+        // in the individual module build.gradle files
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+include ':app'
+include ':capacitor-cordova-android-plugins'
+project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
+
+apply from: 'capacitor.settings.gradle'apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    sourceSets {
+        main {
+            python.srcDir "src/main/python"
+        }
+    }
+    namespace = "com.mufasa.signals"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.mufasa.signals"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 12
+        versionName "1.7.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+chaquopy {
+    defaultConfig {
+... 34 additional lines omitted
+
+========== 4. ANDROID MANIFEST ==========
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:usesCleartextTraffic="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <service
+            android:name=".MufasaEngineService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>
+
+
+========== 5. JAVA SERVICE ==========
+package com.mufasa.signals;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.os.Build;
+import android.os.IBinder;
+
+import androidx.core.app.NotificationCompat;
+
+import com.chaquo.python.PyObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+
+public class MufasaEngineService extends Service {
+    private static final String CHANNEL_ID = "mufasa_engine";
+    private static final int NOTIFICATION_ID = 7311;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        createChannel();
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("MUFASA Signal Engine")
+            .setContentText("Market scanner is running on this phone")
+            .setSmallIcon(com.mufasa.signals.R.mipmap.ic_launcher)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build();
+        startForeground(NOTIFICATION_ID, notification);
+        new Thread(() -> {
+            try {
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                PyObject module = Python.getInstance().getModule("mufasa_android");
+                module.callAttr("start", getFilesDir().getAbsolutePath());
+            } catch (Exception e) {
+                android.util.Log.e("MUFASA", "Embedded engine failed to start", e);
+                stopSelf();
+            }
+        }, "mufasa-python-bootstrap").start();
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, "MUFASA background scanner", NotificationManager.IMPORTANCE_LOW);
+            getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        try {
+            if (Python.isStarted()) Python.getInstance().getModule("mufasa_android").callAttr("stop");
+        } catch (Exception e) {
+            android.util.Log.w("MUFASA", "Engine shutdown warning", e);
+        }
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}
+
+
+========== 6. MAIN ACTIVITY ==========
+package com.mufasa.signals;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+
+import com.getcapacitor.BridgeActivity;
+import androidx.core.app.ActivityCompat;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                   != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7312);
+        }
+        Intent intent = new Intent(this, MufasaEngineService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
+    }
+}
+
+
+========== 7. PYTHON ANDROID BRIDGE ==========
+"""Embedded MUFASA signal API for the Android application."""
+from __future__ import annotations
+
+import os
+import threading
+
+_server = None
+_server_thread = None
+_started = False
+_lock = threading.Lock()
+
+
+def start(files_dir: str) -> str:
+    """Start the existing Python API bound to Android loopback only."""
+    global _server, _server_thread, _started
+    with _lock:
+        if _started:
+            return "already-running"
+        os.makedirs(files_dir, exist_ok=True)
+        os.chdir(files_dir)
+        from signal_engine.config import load_config
+        from signal_engine.api import make_server
+        from signal_engine.extras import auto
+
+        cfg = load_config()
+        cfg["db_path"] = os.path.join(files_dir, "signals.db")
+        cfg["cache_dir"] = os.path.join(files_dir, "cache")
+        cfg.setdefault("trading", {})["db_path"] = os.path.join(files_dir, "paper.db")
+        auto_cfg = cfg.get("trading", {}).get("auto") or {}
+        if auto_cfg.get("db_path"):
+            auto_cfg["db_path"] = os.path.join(files_dir, "auto.db")
+        cfg.setdefault("api", {})["host"] = "127.0.0.1"
+        cfg["api"]["port"] = 8765
+        os.makedirs(cfg["cache_dir"], exist_ok=True)
+
+        _server = make_server(cfg, host="127.0.0.1", port=8765)
+        _server_thread = threading.Thread(
+            target=_server.serve_forever, daemon=True, name="mufasa-local-api"
+        )
+        _server_thread.start()
+        if auto_cfg.get("enabled"):
+            auto.start(cfg)
+        _started = True
+        return "started"
+
+
+def stop() -> None:
+    global _server, _started
+    with _lock:
+        if _server is not None:
+            _server.shutdown()
+            _server.server_close()
+            _server = None
+        _started = False
+
+
+========== 8. AUTO ENGINE ==========
+from __future__ import annotations
+
+import calendar
+import os
+import sqlite3
+import threading
+import time
+import uuid
+from contextlib import closing
+
+from ..store import list_signals
+from . import paper
+from .equities import equity_symbols
+from .sizing import TradeError, size_signal
+from .trading import live_price
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS auto_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    mode TEXT NOT NULL DEFAULT 'paper',
+    armed_until INTEGER NOT NULL DEFAULT 0,
+    armed_at TEXT,
+    armed_by TEXT,
+    day TEXT NOT NULL DEFAULT '',
+    day_pnl REAL NOT NULL DEFAULT 0,
+    day_trades INTEGER NOT NULL DEFAULT 0,
+    consecutive_losses INTEGER NOT NULL DEFAULT 0,
+    paused_until INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS auto_orders (
+    id TEXT PRIMARY KEY,
+    signal_id TEXT NOT NULL UNIQUE,
+    mode TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    qty REAL NOT NULL,
+    entry REAL NOT NULL,
+    sl REAL NOT NULL,
+    tp REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    opened_at TEXT,
+    closed_at TEXT,
+    exit_price REAL,
+    pnl REAL,
+    fee REAL,
+    note TEXT,
+    sl_live REAL,
+    partial INTEGER NOT NULL DEFAULT 0,
+    pnl_part REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS auto_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'info',
+    stage TEXT NOT NULL,
+    action TEXT NOT NULL,
+    symbol TEXT,
+    signal_id TEXT,
+    reason TEXT,
+    payload TEXT
+);
+"""
+
+ARM_CONFIRM = {"paper": "ARM PAPER", "binance-testnet": "ARM TESTNET",
+               "binance-live": "ARM LIVE"}
+SUPPORTED_MODES = ("paper",)
+
+
+def _cfg(cfg: dict) -> dict:
+    return (cfg.get("trading") or {}).get("auto") or {}
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _today() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def _epoch(iso: str) -> int:
+    try:
+        return calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ"))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _db_path(cfg: dict) -> str:
+    path = str(_cfg(cfg).get("db_path") or "data/auto.db")
+    folder = os.path.dirname(os.path.abspath(path))
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    return path
+
+
+_READY = set()
+_READY_LOCK = threading.Lock()
+_WARNED = {}
+
+
+... 251 additional lines omitted
+
+========== 9. CONFIG DEFAULTS ==========
+from __future__ import annotations
+
+import copy
+import json
+import os
+from typing import Optional
+
+DEFAULTS = {
+    "db_path": "signals.db",
+    "cache_dir": "data/cache",
+    "min_confidence": 55.0,
+    "fee_bps": 0.0,
+    "strategy_params": {},
+    "scan": {
+        "lookback_bars": 4,
+        "max_age_minutes": 120,
+        "candles": 300,
+        "interval_seconds": 300,
+        "workers": 6,
+        "markets": {
+            "crypto": {
+                "all_symbols": True,
+                "universe_ttl": 21600,
+                "new_listing_days": 45,
+                "max_symbols": 0,
+                "exclude": [],
+                "symbols": [
+                    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+                    "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
+                    "LTCUSDT", "BCHUSDT", "TRXUSDT", "NEARUSDT", "SUIUSDT",
+                    "APTUSDT", "ARBUSDT", "OPUSDT", "INJUSDT", "ATOMUSDT",
+                    "FILUSDT", "ETCUSDT", "XLMUSDT", "HBARUSDT", "ICPUSDT",
+                    "UNIUSDT", "AAVEUSDT", "POLUSDT", "PEPEUSDT", "SEIUSDT",
+                ],
+                "timeframe": "1h",
+                "strategy": "sweep_reversal",
+                "lookback_bars": 4,
+                "candles": 400,
+            },
+            "forex": {
+                "symbols": [
+                    "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD",
+                    "AUDUSD", "NZDUSD",
+                    "EURGBP", "EURJPY", "GBPJPY", "EURCHF", "AUDJPY",
+                    "GBPCHF", "EURAUD", "EURCAD", "NZDCAD", "AUDNZD",
+                    "GBPCAD",
+                ],
+                "timeframe": "1h",
+                "lookback_bars": 3,
+            },
+            "stocks": {
+                "symbols": [
+                    "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL",
+                    "META", "AMD", "NFLX", "AVGO",
+                    "JPM", "BAC", "V", "MA", "WMT", "COST", "XOM", "CVX",
+                    "JNJ", "PFE", "UNH", "LLY", "ORCL", "CRM", "ADBE",
+                    "INTC", "QCOM", "MU", "DIS", "KO",
+                ],
+                "timeframe": "5m",
+                "lookback_bars": 12,
+            },
+        },
+    },
+    "api": {
+        "host": "127.0.0.1",
+        "port": 8765,
+        "api_key": "",
+        "cors_origin": "*",
+    },
+    "extras": {
+        "workspace": "",
+        "sec_user_agent": "",
+        "news_tickers": ["SPY", "QQQ", "BTC-USD"],
+        "analyst_tickers": ["SPY", "QQQ", "AAPL", "NVDA", "MSFT"],
+        "ttl": {"news": 180, "analyst": 21600, "pelosi": 1800},
+    },
+    "trading": {
+        "db_path": "data/paper.db",
+        "budget": 1000.0,
+        "max_loss_per_trade_usd": 20.0,
+        "max_position_pct": 50.0,
+        "max_order_usd": 500.0,
+        "cash_buffer_pct": 10.0,
+        "allow_live": False,
+        "flat_by": "15:55",
+    },
+    "telegram": {
+        "enabled": False,
+        "bot_token": "",
+        "chat_id": "",
+        "max_per_run": 10,
+    },
+}
+
+DEFAULT_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    out = copy.deepcopy(base)
+    for key, value in (extra or {}).items():
+... 41 additional lines omitted
+
+========== 10. TRADING SAFETY ==========
+app/android/app/src/main/python/signal_engine/extras/alpaca.py:31:    return (os.environ.get("ALLOW_LIVE_TRADING") or "").strip() == "1"
+app/android/app/src/main/python/signal_engine/extras/trading.py:13:    "binance-testnet": "TESTNET",
+app/android/app/src/main/python/signal_engine/extras/trading.py:14:    "binance-live": "LIVE",
+app/android/app/src/main/python/signal_engine/extras/trading.py:100:            "mode paper, alpaca-paper, binance-testnet, binance-live ya live "
+app/android/app/src/main/python/signal_engine/extras/trading.py:126:    if mode == "binance-testnet":
+app/android/app/src/main/python/signal_engine/extras/trading.py:129:                "Binance testnet keys set nahi hain "
+app/android/app/src/main/python/signal_engine/extras/trading.py:130:                "(BINANCE_TESTNET_API_KEY / BINANCE_TESTNET_API_SECRET)")
+app/android/app/src/main/python/signal_engine/extras/trading.py:131:        result = binance.submit(row, qty, side=side, testnet=True)
+app/android/app/src/main/python/signal_engine/extras/trading.py:132:        result["warning"] = "testnet order — asli paisa nahi laga"
+app/android/app/src/main/python/signal_engine/extras/trading.py:135:    if mode == "binance-live":
+app/android/app/src/main/python/signal_engine/extras/trading.py:137:        if not rules.get("allow_live"):
+app/android/app/src/main/python/signal_engine/extras/trading.py:139:                "live trading locked hai: config mein trading.allow_live=true "
+app/android/app/src/main/python/signal_engine/extras/trading.py:143:                "live trading locked hai: env ALLOW_LIVE_TRADING=1 set nahi")
+app/android/app/src/main/python/signal_engine/extras/trading.py:146:        result = binance.submit(row, qty, side=side, testnet=False)
+app/android/app/src/main/python/signal_engine/extras/trading.py:151:    if not rules.get("allow_live"):
+app/android/app/src/main/python/signal_engine/extras/trading.py:153:            "live trading locked hai: config mein trading.allow_live=true aur "
+app/android/app/src/main/python/signal_engine/extras/trading.py:154:            "server env ALLOW_LIVE_TRADING=1 dono chahiye")
+app/android/app/src/main/python/signal_engine/extras/trading.py:156:        raise LiveLocked("live trading locked hai: ALLOW_LIVE_TRADING=1 set nahi")
+app/android/app/src/main/python/signal_engine/extras/trading.py:158:    return {"broker": "alpaca-live", "order": result,
+app/android/app/src/main/python/signal_engine/extras/trading.py:182:    if broker == "alpaca-live":
+app/android/app/src/main/python/signal_engine/extras/trading.py:185:        return {"broker": "alpaca-live", "account": alpaca.account(False),
+app/android/app/src/main/python/signal_engine/extras/trading.py:187:    if broker == "binance-testnet":
+app/android/app/src/main/python/signal_engine/extras/trading.py:188:        return {"broker": "binance-testnet",
+app/android/app/src/main/python/signal_engine/extras/trading.py:191:    if broker == "binance-live":
+app/android/app/src/main/python/signal_engine/extras/trading.py:193:            raise TradeError("live account locked hai (ALLOW_LIVE_TRADING=1)")
+app/android/app/src/main/python/signal_engine/extras/trading.py:194:        if not (cfg.get("trading") or {}).get("allow_live"):
+app/android/app/src/main/python/signal_engine/extras/trading.py:195:            raise TradeError("live account locked hai (trading.allow_live)")
+app/android/app/src/main/python/signal_engine/extras/trading.py:196:        return {"broker": "binance-live",
+app/android/app/src/main/python/signal_engine/extras/trading.py:204:    allow_live = bool(rules.get("allow_live"))
+app/android/app/src/main/python/signal_engine/extras/trading.py:206:    alpaca_ready = allow_live and env_live and alpaca.configured()
+app/android/app/src/main/python/signal_engine/extras/trading.py:207:    binance_ready = allow_live and env_live and binance.configured(False)
+app/android/app/src/main/python/signal_engine/extras/trading.py:210:        brokers.append("alpaca-live")
+app/android/app/src/main/python/signal_engine/extras/trading.py:212:        brokers.append("binance-live")
+app/android/app/src/main/python/signal_engine/extras/trading.py:217:        "binance_testnet_configured": binance.configured(True),
+app/android/app/src/main/python/signal_engine/extras/trading.py:223:        "modes": ["paper", "alpaca-paper", "binance-testnet", "binance-live",
+app/android/app/src/main/python/signal_engine/extras/binance.py:16:TESTNET_URL = "https://testnet.binance.vision"
+app/android/app/src/main/python/signal_engine/extras/binance.py:30:def testnet_mode() -> bool:
+app/android/app/src/main/python/signal_engine/extras/binance.py:31:    return _env("BINANCE_TESTNET") == "1"
+app/android/app/src/main/python/signal_engine/extras/binance.py:34:def api_key(testnet: bool = False) -> str:
+app/android/app/src/main/python/signal_engine/extras/binance.py:35:    if testnet:
+app/android/app/src/main/python/signal_engine/extras/binance.py:36:        return _env("BINANCE_TESTNET_API_KEY") or _env("BINANCE_API_KEY")
+app/android/app/src/main/python/signal_engine/extras/binance.py:40:def secret_key(testnet: bool = False) -> str:
+app/android/app/src/main/python/signal_engine/extras/binance.py:41:    if testnet:
+app/android/app/src/main/python/signal_engine/extras/binance.py:42:        return _env("BINANCE_TESTNET_API_SECRET") or _env("BINANCE_API_SECRET")
+app/android/app/src/main/python/signal_engine/extras/binance.py:46:def configured(testnet: bool = False) -> bool:
+app/android/app/src/main/python/signal_engine/extras/binance.py:47:    return bool(api_key(testnet) and secret_key(testnet))
+app/android/app/src/main/python/signal_engine/extras/binance.py:51:    return _env("ALLOW_LIVE_TRADING") == "1"
+app/android/app/src/main/python/signal_engine/extras/binance.py:54:def _base(testnet: bool) -> str:
+app/android/app/src/main/python/signal_engine/extras/binance.py:58:    return TESTNET_URL if testnet else LIVE_URL
+app/android/app/src/main/python/signal_engine/extras/binance.py:76:def _request(method: str, path: str, params: dict = None, testnet: bool = False,
+app/android/app/src/main/python/signal_engine/extras/binance.py:81:        key = api_key(testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:82:        secret = secret_key(testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:97:    url = _base(testnet) + path
+app/android/app/src/main/python/signal_engine/extras/binance.py:136:def exchange_symbol(symbol: str, testnet: bool = False,
+app/android/app/src/main/python/signal_engine/extras/binance.py:141:    key = (ticker, testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:145:                    testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:187:              testnet: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:188:    info = exchange_symbol(symbol, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:208:                testnet: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:212:    info = exchange_symbol(symbol, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:225:                     testnet: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:226:    info = exchange_symbol(symbol, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:252:                 testnet: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:253:    order = build_order(symbol, qty, side=side, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:254:    return _request("POST", "/api/v3/order", order, testnet=testnet,
+app/android/app/src/main/python/signal_engine/extras/binance.py:259:            testnet: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:260:    oco = build_protection(symbol, qty, sl, tp, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:261:    return _request("POST", "/api/v3/order/oco", oco, testnet=testnet,
+app/android/app/src/main/python/signal_engine/extras/binance.py:266:           testnet: bool = False, protect_with: bool = True) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:271:    checked = check_qty(symbol, qty, price, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:272:    order = market_order(symbol, checked["qty"], side=side, testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:274:        "broker": "binance-testnet" if testnet else "binance-live",
+app/android/app/src/main/python/signal_engine/extras/binance.py:288:                    signal.get("sl"), signal.get("tp1"), testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:294:def account(testnet: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/extras/binance.py:295:    return _request("GET", "/api/v3/account", testnet=testnet, signed=True)
+app/android/app/src/main/python/signal_engine/extras/binance.py:298:def positions(testnet: bool = False) -> list:
+app/android/app/src/main/python/signal_engine/extras/binance.py:299:    data = account(testnet=testnet)
+app/android/app/src/main/python/signal_engine/extras/binance.py:311:def open_orders(symbol: str = "", testnet: bool = False) -> list:
+app/android/app/src/main/python/signal_engine/extras/binance.py:313:    return _request("GET", "/api/v3/openOrders", params, testnet=testnet,
+app/android/app/src/main/python/signal_engine/extras/binance.py:330:def price(symbol: str, testnet: bool = False, timeout: int = 6) -> float:
+app/android/app/src/main/python/signal_engine/extras/binance.py:333:                        {"symbol": str(symbol).upper()}, testnet=testnet,
+app/android/app/src/main/python/signal_engine/extras/auto.py:64:ARM_CONFIRM = {"paper": "ARM PAPER", "binance-testnet": "ARM TESTNET",
+app/android/app/src/main/python/signal_engine/extras/auto.py:65:               "binance-live": "ARM LIVE"}
+app/android/app/src/main/python/signal_engine/extras/auto.py:300:            "abhi sirf paper auto demo available hai; testnet/live phase baad "
+app/android/app/src/main/python/signal_engine/config.py:84:        "allow_live": False,
+
+
+========== 11. ENGINE START STOP LOOP ==========
+app/android/app/src/main/python/signal_engine/jobs.py:35:    def start(self, lookback=None, offline: bool = False) -> dict:
+app/android/app/src/main/python/signal_engine/runner.py:10:def run_once(cfg: dict, offline: bool = False, dry_run: bool = False,
+app/android/app/src/main/python/signal_engine/runner.py:26:def run_forever(cfg: dict, interval: int = None, offline: bool = False,
+app/android/app/src/main/python/signal_engine/runner.py:30:        interval = int((cfg.get("scan") or {}).get("interval_seconds", 300))
+app/android/app/src/main/python/signal_engine/runner.py:45:            time.sleep(interval)
+app/android/app/src/main/python/signal_engine/data/base.py:34:                time.sleep(1.5 * (attempt + 1))
+app/android/app/src/main/python/signal_engine/backtest.py:169:def run_backtest(candles, strategy, market: str, symbol: str,
+app/android/app/src/main/python/signal_engine/extras/skills.py:51:def run(skill: str, script: str, args, cwd: str = None, timeout: int = 90):
+app/android/app/src/main/python/signal_engine/extras/skills.py:66:def run_json(skill: str, script: str, args, cwd: str = None,
+app/android/app/src/main/python/signal_engine/extras/auto.py:775:    while True:
+app/android/app/src/main/python/signal_engine/extras/auto.py:791:        time.sleep(interval)
+app/android/app/src/main/python/signal_engine/extras/auto.py:794:def start(cfg: dict) -> bool:
+app/android/app/src/main/python/signal_engine/config.py:18:        "interval_seconds": 300,
+
+
+========== 12. PYTHON IMPORTS ==========
+from . import alpaca, binance, paper
+from . import paper
+from ..data.base import DataError, http_json
+from ..indicators import atr
+from ..indicators import atr, ema, rsi
+from ..models import Candle
+from ..models import INTERVAL_MS, Candle
+from ..models import MARKETS
+from ..models import SignalDraft
+from ..sessions import session_key, session_minutes
+from ..sessions import session_key, to_et
+from ..store import get_signal, list_signals
+from ..store import list_signals
+from .api import serve
+from .backtest import run_backtest
+from .base import CandleStrategy
+from .base import DataError
+from .base import DataError, http_json
+from .binance import BinanceAdapter
+from .cache import cache_path, read_cache, write_cache
+from .cli import main
+from .config import load_config
+from .data import load_candles
+from .data.base import DataError
+from .data.base import DataError, http_json
+from .engine import (DEFAULT_TIMEFRAME, DEFAULT_MAX_HOLD, scan,
+from .engine import market_spec, scan_configured
+from .engine import scan_configured
+from .equities import equity_symbols
+from .extras import alpaca, auto, binance, intel, paper, trading
+from .extras.sizing import TradeError
+from .extras.skills import SkillError, installed
+from .models import MARKETS
+from .models import MARKETS, Signal
+from .orb import OpeningRangeBreakout
+from .registry import load_candles
+from .runner import run_forever, run_once
+from .session_breakout import SessionBreakout
+from .sessions import market_open, session_key
+from .sizing import TradeError
+from .sizing import TradeError, size_signal
+from .skills import SkillError, run_json, trader_config, workspace
+from .store import expire_stale, get_signal, list_signals, update_status
+from .store import has_session_signal, save_signal
+from .store import list_signals
+from .store import list_signals, mark_delivered
+from .strategies import DEFAULT_BY_MARKET, REGISTRY, build_strategy
+from .strategies import DEFAULT_BY_MARKET, build_strategy
+from .sweep_reversal import SweepReversal
+from .telegram import deliver_pending
+from .telegram import deliver_pending, telegram_ready
+from .trading import live_price
+from .trend_breakout import TrendBreakout
+from .universe import resolve_crypto_symbols
+from .v4_scalp import V4Scalp
+from .yahoo import YahooAdapter
+from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import closing
+from dataclasses import dataclass, field
+from decimal import Decimal, ROUND_DOWN
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import List, Optional
+from typing import Optional
+from zoneinfo import ZoneInfo
+import argparse
+import calendar
+import copy
+import datetime as dt
+import glob
+import hashlib
+import hmac
+import json
+import math
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+
+========== 13. PYTHON REQUIREMENTS ==========
+
+
+========== 14. WEB APP CONFIG ==========
+{
+  "name": "mufasa-signals",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Signal dashboard PWA wrapped with Capacitor for Android",
+  "scripts": {
+    "env": "node scripts/write-env.mjs",
+    "sync": "npm run env && cap sync android",
+    "apk": "cd android && ./gradlew assembleDebug",
+    "aab": "cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0"
+  }
+}
+{
+  "appId": "com.mufasa.signals",
+  "appName": "Mufasa Signals",
+  "webDir": "www",
+  "backgroundColor": "#0a0e13",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const port = process.env.SIGNAL_API_PORT || "8765";
+const override = process.env.SIGNAL_SERVER_URL || "";
+const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"));
+
+// The Android build runs the Python engine inside the app process. Keep the
+// native API endpoint on loopback; browser builds infer their host in settings.js.
+const url = override || `http://127.0.0.1:${port}`;
+const target = resolve(import.meta.dirname, "../www/env.js");
+writeFileSync(
+  target,
+  "// Generated by scripts/write-env.mjs — refresh with: npm run env\n" +
+    `export const DEFAULT_SERVER_URL = ${JSON.stringify(url)};\n` +
+    `export const APP_VERSION = ${JSON.stringify(pkg.version)};\n`
+);
+console.log(`env.js: ${url} (app ${pkg.version})`);
+
+
+========== 15. WEB SERVER REFERENCES ==========
+app/www/env.js:3:export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
+app/www/api.js:56:      const response = await fetch(base + path, {
+app/www/sw.js:24:            fetch(new Request(url, { cache: "reload" })).then((response) => {
+app/www/sw.js:52:      fetch(request, { cache: "reload" })
+app/www/sw.js:64:    fetch(request, { cache: "reload" })
+app/www/settings.js:11:  if (isNative()) return DEFAULT_SERVER_URL || "http://127.0.0.1:8765";
+app/www/settings.js:13:  if (!/^https?:$/.test(protocol)) return "http://127.0.0.1:8765";
+app/www/settings.js:15:    return "http://127.0.0.1:8765";
+app/android/app/src/main/assets/public/api.js:56:      const response = await fetch(base + path, {
+app/android/app/src/main/assets/public/settings.js:11:  if (isNative()) return DEFAULT_SERVER_URL || "http://127.0.0.1:8765";
+app/android/app/src/main/assets/public/settings.js:13:  if (!/^https?:$/.test(protocol)) return "http://127.0.0.1:8765";
+app/android/app/src/main/assets/public/settings.js:15:    return "http://127.0.0.1:8765";
+app/android/app/src/main/assets/public/sw.js:39:      fetch(request)
+app/android/app/src/main/assets/public/sw.js:51:    fetch(request)
+
+
+========== 16. BUILD FILES ==========
+find: ‘.github’: No such file or directory
+app/android/gradlew
+
+
+========== 17. GIT STATUS ==========
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+
+
+========== 18. SECRET FILE NAMES ==========
+
+
+========== 19. PYTHON SYNTAX CHECK ==========
+Python files: 39
+Syntax failures: 0
+
+
+========== 20. BUILD ENVIRONMENT ==========
+Python 3.14.10
+The program java is not installed. Install it by executing:
+ pkg install openjdk-17
+or
+ pkg install openjdk-21
+or
+ pkg install openjdk-25
+The program node is not installed. Install it by executing:
+ pkg install nodejs
+or
+ pkg install nodejs-lts
+The program npm is not installed. Install it by executing:
+ pkg install npm
+ANDROID_HOME=
+ANDROID_SDK_ROOT=
+
+
+========== AUDIT COMPLETE ==========

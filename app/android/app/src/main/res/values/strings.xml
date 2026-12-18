@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mufasa Signals</string>
+    <string name="title_activity_main">Mufasa Signals</string>
+    <string name="package_name">com.mufasa.signals</string>
+    <string name="custom_url_scheme">com.mufasa.signals</string>
+</resources>

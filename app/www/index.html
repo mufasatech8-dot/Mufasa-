@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#04070b" />
+  <meta name="description" content="Entry, stop and target signals for crypto, forex and stocks." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>Mufasa Signals</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M3 17l5-6 4 3 5-7 4 4" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>Mufasa Signals</h1>
+          <div class="brand-meta">
+            <span id="conn" class="conn offline"><i></i><span>connecting</span></span>
+            <span id="universe-label" class="universe" hidden></span>
+          </div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="scan" class="icon-btn" type="button" aria-label="Scan all markets">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 3v2M12 19v2M3 12h2M19 12h2" />
+          </svg>
+        </button>
+        <button id="refresh" class="icon-btn" type="button" aria-label="Refresh signals">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="setup-banner" class="banner" hidden>
+      <span>Server address set karein (Settings) — phone se laptop ka LAN IP use karein.</span>
+      <button id="banner-settings" class="link-btn" type="button">Settings</button>
+    </div>
+
+    <div id="error-banner" class="banner error" hidden>
+      <span id="error-text"></span>
+      <button id="error-retry" class="link-btn" type="button">Retry</button>
+    </div>
+
+    <main>
+      <section id="view-signals" class="view">
+        <div class="hud-strip" aria-label="System status">
+          <div class="hud-cell"><span>Local</span><b id="hud-clock">--:--</b></div>
+          <div class="hud-cell"><span>Mode</span><b id="hud-mode" class="dim">PAPER</b></div>
+          <div class="hud-cell"><span>Live</span><b class="warn">LOCKED</b></div>
+          <div class="hud-cell"><span>Server</span><b id="hud-host" class="ok">local</b></div>
+        </div>
+
+        <div class="hud-map" aria-hidden="true">
+          <canvas id="hud-canvas"></canvas>
+          <span class="map-label tl">Market network</span>
+          <span class="map-label tr">scan feed</span>
+          <span class="map-label bl">crypto · forex · stocks</span>
+          <span class="map-label br">paper engine</span>
+        </div>
+
+        <div class="chips" id="market-filter" role="tablist" aria-label="Market filter">
+          <button class="chip active" data-market="all" type="button">All</button>
+          <button class="chip" data-market="crypto" type="button">Crypto</button>
+          <button class="chip" data-market="forex" type="button">Forex</button>
+          <button class="chip" data-market="stocks" type="button">Stocks</button>
+        </div>
+
+        <button id="new-banner" class="new-banner" type="button" hidden></button>
+
+        <div id="scan-progress" class="scan-progress" hidden>
+          <div class="scan-bar"><i id="scan-fill"></i></div>
+          <span id="scan-text">Scan chal raha hai…</span>
+        </div>
+
+        <label class="search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input id="signal-search" type="search" placeholder="Coin search — BTC, ETH, SOL…" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <div id="signal-list" class="list"></div>
+        <div id="signals-empty" class="empty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M3 17l5-6 4 3 5-7 4 4" />
+            </svg>
+          </div>
+          <h2>Koi active signal nahi</h2>
+          <p>Jab engine ko setup milega, card yahan aa jayega. Auto-refresh on hai.</p>
+        </div>
+      </section>
+
+      <section id="view-history" class="view" hidden>
+        <div class="toolbar">
+          <label class="field-inline">
+            <span>Status</span>
+            <select id="history-status">
+              <option value="">All</option>
+              <option value="active">Active</option>
+              <option value="hit_tp1">TP1 hit</option>
+              <option value="hit_tp2">TP2 hit</option>
+              <option value="hit_sl">SL hit</option>
+              <option value="expired">Expired</option>
+            </select>
+          </label>
+        </div>
+        <div id="history-list" class="list"></div>
+        <div id="history-empty" class="empty" hidden>
+          <h2>History khali hai</h2>
+          <p>Purane signals yahan status ke sath dikhte hain.</p>
+        </div>
+      </section>
+
+      <section id="view-intel" class="view" hidden>
+        <div class="chips" id="intel-tabs" role="tablist" aria-label="Intel source">
+          <button class="chip active" data-intel="news" type="button">News</button>
+          <button class="chip" data-intel="earnings" type="button">Earnings</button>
+          <button class="chip" data-intel="congress" type="button">Congress</button>
+        </div>
+        <div class="toolbar intel-toolbar">
+          <span id="intel-updated" class="hint"></span>
+          <button id="intel-refresh" class="link-btn" type="button">Refresh</button>
+        </div>
+        <div id="intel-body"></div>
+        <div id="intel-empty" class="empty" hidden>
+          <h2>Intel khali hai</h2>
+          <p>Server par trader-news, trader-analyst aur trader-pelosi skills installed honi chahiye.</p>
+        </div>
+      </section>
+
+      <section id="view-trades" class="view" hidden>
+        <div id="trade-stats" class="stat-grid"></div>
+        <div class="panel">
+          <h2>Paper positions</h2>
+          <div id="trade-positions" class="list compact"></div>
+          <p id="trade-positions-empty" class="hint">Koi open position nahi. Kisi signal card se paper buy karein.</p>
+        </div>
+        <div class="panel">
+          <h2>Recent orders</h2>
+          <div id="trade-orders" class="list compact"></div>
+          <p id="trade-orders-empty" class="hint">Abhi koi paper order nahi.</p>
+        </div>
+        <div class="panel">
+          <h2>Auto demo</h2>
+          <p id="auto-mode" class="hint">Auto status load ho raha hai…</p>
+          <div id="auto-stats" class="stat-grid"></div>
+          <div id="auto-open" class="list compact"></div>
+          <p id="auto-note" class="hint"></p>
+          <label class="field">
+            <span>Arm / disarm / flatten — word type karein</span>
+            <input id="auto-word" type="text" placeholder="ARM PAPER · DISARM · FLATTEN" spellcheck="false" autocomplete="off" />
+          </label>
+          <div class="row">
+            <button id="auto-arm" class="btn primary" type="button" disabled>Arm auto demo</button>
+            <button id="auto-disarm" class="btn ghost" type="button" disabled>Disarm</button>
+            <button id="auto-flatten" class="btn ghost" type="button" disabled>Flatten</button>
+          </div>
+          <h3>Auto log</h3>
+          <div id="auto-events" class="list compact"></div>
+        </div>
+        <div class="panel">
+          <h2>Mode</h2>
+          <p id="trade-mode" class="hint">Server se trading status load ho raha hai…</p>
+          <label class="field">
+            <span>Reset / restore paper account</span>
+            <input id="paper-reset-word" type="text" placeholder="Type RESET or RESTORE" spellcheck="false" autocomplete="off" />
+          </label>
+          <div class="row">
+            <button id="paper-reset" class="btn ghost" type="button" disabled>Reset paper account</button>
+            <button id="paper-restore" class="btn ghost" type="button" disabled>Restore last backup</button>
+          </div>
+          <p id="paper-backup-note" class="hint"></p>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view" hidden>
+        <form id="settings-form" class="panel" autocomplete="off">
+          <h2>Server</h2>
+          <label class="field">
+            <span>API base URL</span>
+            <input id="set-base" type="text" inputmode="url" placeholder="http://192.168.110.6:8765" spellcheck="false" />
+          </label>
+          <p class="hint">Phone par laptop ka LAN IP likhein. Laptop par server <code>--host 0.0.0.0</code> se chalayein. IP badalta rehta hai — do address comma se alag likh dein, app khud jo chal raha ho use choose kar leti hai.</p>
+
+          <label class="field">
+            <span>API key <small>(optional)</small></span>
+            <input id="set-key" type="password" placeholder="X-API-Key" spellcheck="false" />
+          </label>
+
+          <label class="field">
+            <span>Auto refresh</span>
+            <select id="set-interval">
+              <option value="15">15 seconds</option>
+              <option value="30">30 seconds</option>
+              <option value="60">1 minute</option>
+              <option value="300">5 minutes</option>
+            </select>
+          </label>
+
+          <div class="row">
+            <button id="test-conn" class="btn ghost" type="button">Test connection</button>
+            <button class="btn primary" type="submit">Save</button>
+          </div>
+          <p id="settings-msg" class="hint" aria-live="polite"></p>
+        </form>
+
+        <div class="panel">
+          <h2>Trading &amp; skills</h2>
+          <div id="trading-info" class="info-grid">
+            <p class="hint">Server se load ho raha hai…</p>
+          </div>
+          <p class="hint">Paper trading server par chalti hai. Live orders default locked hain — server env <code>ALLOW_LIVE_TRADING=1</code> aur config <code>trading.allow_live</code> dono chahiye.</p>
+        </div>
+
+        <div class="panel">
+          <h2>Notifications</h2>
+          <p class="hint">App khuli ho to naye signal par banner aata hai. Background alerts ke liye Telegram bot use karein.</p>
+          <button id="enable-notify" class="btn ghost" type="button">Enable browser notifications</button>
+        </div>
+
+        <div class="panel about">
+          <h2>About</h2>
+          <p class="hint">Mufasa Signals <span id="app-version">v1.6.1</span> · engine v0.3 · 11 trader skills</p>
+          <p class="hint">Signals research tool hain, financial advice nahi. Har trade apne risk par lein.</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Main navigation">
+      <button class="tab active" data-route="signals" type="button">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M9 18V5M14 18v-6M19 18V8"/></svg>
+        <span>Signals</span>
+        <i id="tab-badge" class="badge" hidden></i>
+      </button>
+      <button class="tab" data-route="history" type="button">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v5l3 2"/></svg>
+        <span>History</span>
+      </button>
+      <button class="tab" data-route="intel" type="button">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11v14H4z"/><path d="M15 8h5v11h-5"/><path d="M7 9h5M7 12h5M7 15h3"/></svg>
+        <span>Intel</span>
+      </button>
+      <button class="tab" data-route="trades" type="button">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v12H3z"/><path d="M3 10h18"/><circle cx="17" cy="15" r="1.4"/></svg>
+        <span>Trades</span>
+      </button>
+      <button class="tab" data-route="settings" type="button">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="sheet" id="modal-sheet"></div>
+  </div>
+
+  <div id="toast" class="toast" hidden aria-live="polite"></div>
+
+  <script type="module" src="hud.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

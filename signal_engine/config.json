@@ -1,0 +1,121 @@
+{
+  "strategy_params": {
+    "crypto": {
+      "ema_trend": 200,
+      "sweep_lookback": 20,
+      "rsi_max": 45.0,
+      "sl_atr": 2.0,
+      "tp1_atr": 3.0,
+      "tp2_atr": 4.0,
+      "atr_pct_min": 0.003,
+      "atr_pct_max": 0.08
+    },
+    "v4_scalp": {
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "ema_slope_bars": 5,
+      "rsi_min": 40.0,
+      "rsi_max": 55.0,
+      "sweep_lookback": 30,
+      "vol_mult": 1.5,
+      "sl_atr": 2.0,
+      "tp1_atr": 3.0,
+      "tp2_atr": 4.5,
+      "atr_pct_min": 0.004,
+      "atr_pct_max": 0.012,
+      "min_target_pct": 0.007
+    }
+  },
+  "scan": {
+    "markets": {
+      "crypto": [
+        {
+          "timeframe": "1h",
+          "strategy": "sweep_reversal",
+          "lookback_bars": 4,
+          "candles": 400,
+          "symbols": [
+            "RIVERUSDT"
+          ]
+        },
+        {
+          "timeframe": "15m",
+          "strategy": "sweep_reversal",
+          "lookback_bars": 4,
+          "candles": 400,
+          "symbols": [
+            "RIVERUSDT"
+          ]
+        },
+        {
+          "timeframe": "5m",
+          "strategy": "v4_scalp",
+          "lookback_bars": 2,
+          "candles": 400,
+          "all_symbols": false,
+          "symbols": [
+            "BTCUSDT",
+            "ETHUSDT",
+            "SOLUSDT",
+            "BNBUSDT",
+            "XRPUSDT",
+            "DOGEUSDT",
+            "ADAUSDT",
+            "AVAXUSDT",
+            "LINKUSDT",
+            "LTCUSDT",
+            "BCHUSDT",
+            "TRXUSDT",
+            "NEARUSDT",
+            "SUIUSDT",
+            "PEPEUSDT",
+            "UNIUSDT"
+          ]
+        }
+      ]
+    }
+  },
+  "trading": {
+    "auto": {
+      "enabled": true,
+      "mode": "paper",
+      "db_path": "data/auto.db",
+      "arm_minutes": 480,
+      "max_arm_minutes": 1440,
+      "poll_seconds": 15,
+      "markets": [
+        "crypto"
+      ],
+      "strategies": [
+        "sweep_reversal"
+      ],
+      "symbols": [],
+      "min_confidence": 60.0,
+      "max_signal_age_minutes": 20,
+      "min_entry_rr": 1.0,
+      "min_target_pct": 0.006,
+      "max_entry_drift_pct": 0.005,
+      "risk_per_trade_usd": 5.0,
+      "max_order_usd": 50.0,
+      "max_open_positions": 10,
+      "max_trades_per_day": 0,
+      "daily_loss_limit_usd": 25.0,
+      "max_consecutive_losses": 2,
+      "cooldown_minutes": 120,
+      "fee_bps": 10,
+      "slippage_bps": 8,
+      "flatten_on_daily_loss": true,
+      "min_order_usd": 5.0,
+      "partial_r": 0.75,
+      "partial_frac": 0.5,
+      "trail_r": 1.5,
+      "timeframes": [
+        "1h"
+      ],
+      "exclude_symbols": [],
+      "skip_equity_tokens": true,
+      "max_hold_hours": 12
+    },
+    "cash_buffer_pct": 0.0
+  }
+}
